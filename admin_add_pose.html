@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin - Add Custom Pose</title>
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+</head>
+<body>
+    <div class="container mt-5">
+        <h2>Add Custom Yoga Pose</h2>
+        <p>Upload your reference yoga pose images here. The system will automatically extract keypoints and add them to the pose library for detection.</p>
+        
+        <div id="alert-container"></div>
+
+        <form id="upload-form" enctype="multipart/form-data">
+            <div class="form-group">
+                <label for="pose_name">Pose Name</label>
+                <input type="text" class="form-control" id="pose_name" name="pose_name" required>
+                <small class="form-text text-muted">e.g., "Warrior II" or "Tree Pose"</small>
+            </div>
+            <div class="form-group">
+                <label for="image">Pose Image</label>
+                <input type="file" class="form-control-file" id="image" name="image" accept="image/*" required>
+            </div>
+            <button type="submit" class="btn btn-primary">Upload and Analyze</button>
+        </form>
+
+        <h3 class="mt-5">Existing Custom Poses</h3>
+        <ul id="pose-list" class="list-group">
+            <!-- Poses will be loaded here via JS -->
+        </ul>
+    </div>
+
+    <script>
+        document.getElementById('upload-form').addEventListener('submit', async function(event) {
+            event.preventDefault();
+            const formData = new FormData(this);
+            const alertContainer = document.getElementById('alert-container');
+            
+            try {
+                const response = await fetch('/admin/add_pose', {
+                    method: 'POST',
+                    body: formData
+                });
+                const result = await response.json();
+                alertContainer.innerHTML = `<div class="alert alert-${response.ok ? 'success' : 'danger'}">${result.error || `Success: Pose '${result.pose.pose_name}' added.`}</div>`;
+            } catch (error) {
+                alertContainer.innerHTML = `<div class="alert alert-danger">An error occurred: ${error.message}</div>`;
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,724 @@
+{% extends "base.html" %}
+
+{% block title %}Practice - Urban Yogi{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h2 class="mb-1">Yoga Practice Session</h2>
+                <p class="text-muted mb-0">Position yourself in front of your camera and start practicing</p>
+            </div>
+            <span id="live-indicator" class="badge bg-success px-3 py-2" style="display:none;">
+                <i class="fas fa-circle me-1" style="font-size: 0.7em;"></i> Live
+            </span>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-0">
+                
+                <!-- CAMERA + CANVAS WRAPPER -->
+                <div id="video-container" class="position-relative bg-dark rounded-top">
+                    <!-- Video (hidden by default, absolute positioned) -->
+                    <video id="video-feed" autoplay muted style="display: none; opacity: 0;"></video>
+                    
+                    <!-- Canvas (hidden by default, absolute positioned) -->
+                    <canvas id="pose-canvas" style="display: none; opacity: 0;"></canvas>
+                    
+                    <!-- Placeholder (visible by default, absolute positioned) -->
+                    <div id="camera-placeholder" style="display: flex;">
+                        
+                        <div class="text-center">
+                            <div class="placeholder-icon mb-3">
+                                <i class="fas fa-camera fa-4x opacity-50"></i>
+                            </div>
+                            <h5 class="opacity-75">Ready to Practice</h5>
+                            <p class="opacity-50 mb-0">Click Start to begin your yoga session</p>
+                        </div>
+                    </div>
+
+                    <!-- LOADING OVERLAY -->
+                    <div id="loading-overlay" class="d-none">
+                        <div class="text-center">
+                            <div class="spinner-border text-success mb-3" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                            <p>Initializing camera...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- CONTROLS -->
+                <div class="card-footer bg-light border-0 rounded-bottom">
+                    <div class="d-flex flex-wrap justify-content-center gap-3">
+                        <button id="toggle-camera" class="btn btn-success btn-lg px-4">
+                            <i class="fas fa-camera me-2"></i> Start Camera
+                        </button>
+
+                        <div class="d-flex gap-2">
+                            <label class="btn btn-outline-secondary btn-lg mb-0" for="upload-input">
+                                <i class="fas fa-upload me-2"></i> Upload Image
+                            </label>
+                            <input id="upload-input" type="file" accept="image/*" class="d-none">
+                            
+                            <button id="upload-image" class="btn btn-outline-primary btn-lg" disabled>
+                                <i class="fas fa-cloud-upload-alt me-2"></i> Analyze
+                            </button>
+                        </div>
+
+                        <button id="clear-all" class="btn btn-outline-dark btn-lg">
+                            <i class="fas fa-undo me-2"></i> Reset
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="col-lg-4">
+        {% if selected_pose %}
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-primary text-white border-0">
+                <h5 class="mb-0"><i class="fas fa-star me-2"></i>Selected Pose</h5>
+            </div>
+            <img src="{{ url_for('static', filename=selected_pose.image) }}"
+                 class="card-img-top"
+                 alt="{{ selected_pose.display_name or selected_pose.name }}"
+                 style="height:180px; object-fit:cover;">
+            <div class="card-body">
+                <h5 class="card-title text-primary mb-1">{{ selected_pose.display_name or selected_pose.name }}</h5>
+                <h6 class="card-subtitle mb-2 text-muted">{{ selected_pose.sanskrit }}</h6>
+                <p class="card-text text-muted mb-3">{{ (selected_pose.instructions[0] if selected_pose.instructions and selected_pose.instructions|length > 0 else 'No instructions available') }}</p>
+                <div class="d-flex justify-content-between align-items-center">
+                    <a href="{{ selected_pose.more }}" target="_blank" class="btn btn-outline-primary btn-sm">
+                        <i class="fas fa-external-link-alt me-1"></i> Learn More
+                    </a>
+                    <span class="badge bg-light text-dark">
+                        <i class="fas fa-clock me-1"></i> Practice
+                    </span>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-success text-white border-0 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="fas fa-chart-bar me-2"></i> Pose Analysis</h5>
+                <i class="fas fa-wave-pulse"></i>
+            </div>
+            <div class="card-body">
+                <div id="analysis-result">
+                    <div class="text-center text-muted py-4">
+                        <i class="fas fa-chart-line fa-2x mb-3 opacity-50"></i>
+                        <p class="mb-0">Start camera to see real-time analysis</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-info text-white border-0 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="fas fa-comments me-2"></i> Personalized Feedback</h5>
+                <i class="fas fa-user-edit"></i>
+            </div>
+            <div class="card-body">
+                <div id="feedback-container">
+                    <div class="text-center text-muted py-4">
+                        <i class="fas fa-lightbulb fa-2x mb-3 opacity-50"></i>
+                        <p class="mb-0">Feedback will appear here after analysis</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-warning text-dark border-0 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="fas fa-lightbulb me-2"></i> Practice Tips</h5>
+                <i class="fas fa-tips"></i>
+            </div>
+            <div class="card-body">
+                <div class="tips-list">
+                    <div class="d-flex align-items-center mb-3">
+                        <div class="bg-success bg-opacity-10 rounded-circle p-2 me-3">
+                            <i class="fas fa-sun text-success"></i>
+                        </div>
+                        <div>
+                            <h6 class="mb-1">Good Lighting</h6>
+                            <p class="text-muted mb-0">Ensure even lighting for better detection</p>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center mb-3">
+                        <div class="bg-success bg-opacity-10 rounded-circle p-2 me-3">
+                            <i class="fas fa-tshirt text-success"></i>
+                        </div>
+                        <div>
+                            <h6 class="mb-1">Comfortable Clothing</h6>
+                            <p class="text-muted mb-0">Wear fitted but comfortable clothes</p>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center mb-3">
+                        <div class="bg-success bg-opacity-10 rounded-circle p-2 me-3">
+                            <i class="fas fa-expand text-success"></i>
+                        </div>
+                        <div>
+                            <h6 class="mb-1">Full Body Visibility</h6>
+                            <p class="text-muted mb-0">Keep your whole body in frame</p>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center">
+                        <div class="bg-success bg-opacity-10 rounded-circle p-2 me-3">
+                            <i class="fas fa-mountain text-success"></i>
+                        </div>
+                        <div>
+                            <h6 class="mb-1">Steady Position</h6>
+                            <p class="text-muted mb-0">Maintain a stable stance</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+/* --------------------------------------------------------------------------
+   MEDIA PIPE LANDMARKS + CONNECTIONS
+-------------------------------------------------------------------------- */
+const POSE_CONNECTIONS = [
+    [0,1],[1,2],[2,3],[3,7],[4,5],[5,6],[6,8],[9,10],[11,12],
+    [11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],
+    [23,25],[24,26],[25,27],[26,28],[27,29],[28,30],[29,31],[30,32]
+];
+
+/* --------------------------------------------------------------------------
+   DOM ELEMENTS
+-------------------------------------------------------------------------- */
+const videoFeed = document.getElementById("video-feed");
+const poseCanvas = document.getElementById("pose-canvas");
+const ctx = poseCanvas.getContext("2d");
+const cameraPlaceholder = document.getElementById("camera-placeholder");
+const loadingOverlay = document.getElementById("loading-overlay");
+
+const toggleCameraBtn = document.getElementById("toggle-camera");
+const liveIndicator = document.getElementById("live-indicator");
+
+const uploadInput = document.getElementById("upload-input");
+const uploadImageBtn = document.getElementById("upload-image");
+const clearAllBtn = document.getElementById("clear-all");
+
+/* --------------------------------------------------------------------------
+   STATE VARIABLES
+-------------------------------------------------------------------------- */
+let mediaStream = null;
+let uploadedImage = null;
+let isUsingImage = false;
+let lastKeypoints = [];
+let analysisInterval = null;
+let drawInterval = null;
+
+const ANALYSIS_INTERVAL_MS = 2500;
+
+/* --------------------------------------------------------------------------
+   IMPROVED CLEAR ALL
+-------------------------------------------------------------------------- */
+function clearAll() {
+    // Stop camera and clear all states
+    stopCamera();
+    
+    // Reset image-related states
+    uploadedImage = null;
+    isUsingImage = false;
+    lastKeypoints = [];
+    uploadInput.value = "";
+    uploadImageBtn.disabled = true;
+
+    // Clear the canvas
+    ctx.clearRect(0, 0, poseCanvas.width, poseCanvas.height);
+
+    // Reset analysis displays
+    document.getElementById("analysis-result").innerHTML = `
+        <div class="text-center text-muted py-4">
+            <i class="fas fa-chart-line fa-2x mb-3 opacity-50"></i>
+            <p class="mb-0">Start camera to see real-time analysis</p>
+        </div>
+    `;
+
+    document.getElementById("feedback-container").innerHTML = `
+        <div class="text-center text-muted py-4">
+            <i class="fas fa-lightbulb fa-2x mb-3 opacity-50"></i>
+            <p class="mb-0">Feedback will appear here after analysis</p>
+        </div>
+    `;
+
+    // Ensure UI is in default state
+    poseCanvas.style.display = "none";
+    videoFeed.style.display = "none";
+    cameraPlaceholder.style.display = "flex";
+    liveIndicator.style.display = "none";
+}
+
+/* --------------------------------------------------------------------------
+   STOP MEDIA STREAM (Internal Helper)
+-------------------------------------------------------------------------- */
+function stopMediaStream() {
+    // Clear intervals first
+    if (analysisInterval) {
+        clearInterval(analysisInterval);
+        analysisInterval = null;
+    }
+    if (drawInterval) {
+        clearInterval(drawInterval);
+        drawInterval = null;
+    }
+
+    // Stop media stream
+    if (mediaStream) {
+        mediaStream.getTracks().forEach(track => {
+            track.stop();
+        });
+        mediaStream = null;
+    }
+
+    // Reset video element
+    videoFeed.srcObject = null;
+}
+
+/* --------------------------------------------------------------------------
+   IMPROVED CAMERA CONTROL
+-------------------------------------------------------------------------- */
+function stopCamera() {
+    // Stop the media stream
+    stopMediaStream();
+
+    // Clear the canvas
+    ctx.clearRect(0, 0, poseCanvas.width, poseCanvas.height);
+
+    // Reset UI state
+    liveIndicator.style.display = "none";
+    toggleCameraBtn.classList.remove("btn-danger");
+    toggleCameraBtn.classList.add("btn-success");
+    toggleCameraBtn.innerHTML = `<i class="fas fa-camera me-2"></i> Start Camera`;
+    toggleCameraBtn.disabled = false;
+    
+    // Use opacity for smoother transitions
+    videoFeed.style.opacity = "0";
+    poseCanvas.style.opacity = "0";
+    
+    // Show placeholder with slight delay for smooth transition
+    setTimeout(() => {
+        videoFeed.style.display = "none";
+        poseCanvas.style.display = "none";
+        cameraPlaceholder.style.display = "flex";
+        loadingOverlay.classList.add("d-none");
+    }, 150);
+}
+
+/* --------------------------------------------------------------------------
+   DRAW OVERLAY
+-------------------------------------------------------------------------- */
+function drawOverlay() {
+    // Clear the canvas completely
+    ctx.clearRect(0, 0, poseCanvas.width, poseCanvas.height);
+
+    // If using uploaded image, draw it first
+    if (isUsingImage && uploadedImage) {
+        ctx.drawImage(uploadedImage, 0, 0, poseCanvas.width, poseCanvas.height);
+    }
+
+    // If no keypoints, return early
+    if (!lastKeypoints.length) return;
+
+    // Improved styling for pose landmarks
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#00FF88";
+    ctx.fillStyle = "#FF3366";
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    // Draw connections
+    POSE_CONNECTIONS.forEach(([a, b]) => {
+        if (lastKeypoints[a] && lastKeypoints[b]) {
+            const x1 = lastKeypoints[a][0] * poseCanvas.width;
+            const y1 = lastKeypoints[a][1] * poseCanvas.height;
+            const x2 = lastKeypoints[b][0] * poseCanvas.width;
+            const y2 = lastKeypoints[b][1] * poseCanvas.height;
+            
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+        }
+    });
+
+    // Draw points with gradient effect
+    lastKeypoints.forEach((p, index) => {
+        const x = p[0] * poseCanvas.width;
+        const y = p[1] * poseCanvas.height;
+        
+        // Only draw if coordinates are valid
+        if (x >= 0 && y >= 0 && x <= poseCanvas.width && y <= poseCanvas.height) {
+            // Create gradient for points
+            const gradient = ctx.createRadialGradient(x, y, 0, x, y, 8);
+            gradient.addColorStop(0, '#FF3366');
+            gradient.addColorStop(1, '#FF6699');
+            
+            ctx.fillStyle = gradient;
+            ctx.beginPath();
+            ctx.arc(x, y, 6, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Add white border to points
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        }
+    });
+}
+
+/* --------------------------------------------------------------------------
+   CAPTURE FRAME
+-------------------------------------------------------------------------- */
+function captureFrame() {
+    const c = document.createElement("canvas");
+    c.width = videoFeed.videoWidth;
+    c.height = videoFeed.videoHeight;
+    const cctx = c.getContext("2d");
+    cctx.drawImage(videoFeed, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg");
+}
+
+/* --------------------------------------------------------------------------
+   ANALYSIS RESULT HANDLER
+-------------------------------------------------------------------------- */
+async function showAnalysis(data) {
+    const analysisDiv = document.getElementById("analysis-result");
+    const feedbackDiv = document.getElementById("feedback-container");
+
+    if (data.error) {
+        analysisDiv.innerHTML = `
+            <div class="alert alert-danger border-0">
+                <div class="d-flex align-items-center">
+                    <i class="fas fa-exclamation-triangle me-3 fa-lg"></i>
+                    <div>
+                        <h6 class="alert-heading mb-1">Analysis Error</h6>
+                        <p class="mb-0">${data.error}</p>
+                    </div>
+                </div>
+            </div>
+        `;
+        return;
+    }
+
+    // Determine confidence level for styling
+    let confidenceLevel = 'success';
+    let confidenceIcon = 'fa-smile';
+    if (data.confidence < 50) {
+        confidenceLevel = 'danger';
+        confidenceIcon = 'fa-frown';
+    } else if (data.confidence < 75) {
+        confidenceLevel = 'warning';
+        confidenceIcon = 'fa-meh';
+    }
+
+    analysisDiv.innerHTML = `
+        <div class="alert alert-${confidenceLevel} border-0">
+            <div class="d-flex justify-content-between align-items-start">
+                <div class="flex-grow-1">
+                    <h6 class="alert-heading mb-2">${data.pose}</h6>
+                    <div class="d-flex align-items-center mb-2">
+                        <div class="progress flex-grow-1 me-3" style="height: 8px;">
+                            <div class="progress-bar bg-${confidenceLevel}" 
+                                 style="width: ${data.confidence}%"></div>
+                        </div>
+                        <span class="badge bg-${confidenceLevel}">${data.confidence}%</span>
+                    </div>
+                    <p class="mb-0 small text-muted">Confidence level</p>
+                </div>
+                <i class="fas ${confidenceIcon} fa-2x ms-3"></i>
+            </div>
+        </div>
+    `;
+
+    lastKeypoints = data.keypoints || [];
+
+    // Get feedback
+    try {
+        const fbRes = await fetch("/get_feedback", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                current_pose: data.pose,
+                keypoints: data.keypoints || []
+            })
+        });
+        const fb = await fbRes.json();
+
+        if (fb.feedback && fb.feedback.length) {
+            feedbackDiv.innerHTML = `
+                <div class="feedback-list">
+                    ${fb.feedback.map(f => `
+                        <div class="feedback-item d-flex align-items-start mb-3 p-2 rounded bg-light">
+                            <i class="fas fa-info-circle text-info mt-1 me-3"></i>
+                            <div class="flex-grow-1">
+                                <p class="mb-0 small">${f}</p>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        } else {
+            feedbackDiv.innerHTML = `
+                <div class="text-center text-success py-3">
+                    <i class="fas fa-check-circle fa-2x mb-2"></i>
+                    <p class="mb-0">Great form! Keep up the good work.</p>
+                </div>
+            `;
+        }
+    } catch (error) {
+        feedbackDiv.innerHTML = `
+            <div class="alert alert-warning border-0">
+                <i class="fas fa-exclamation-circle me-2"></i>
+                Unable to load feedback at this time.
+            </div>
+        `;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   AUTO ANALYSIS LOOP
+-------------------------------------------------------------------------- */
+async function autoAnalyze() {
+    if (!mediaStream) return;
+
+    try {
+        const frame = captureFrame();
+        const res = await fetch("/analyze_pose", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({image: frame})
+        });
+        const data = await res.json();
+        await showAnalysis(data);
+    } catch (error) {
+        console.error("Analysis error:", error);
+    }
+}
+
+/* --------------------------------------------------------------------------
+   CAMERA BUTTON
+-------------------------------------------------------------------------- */
+/* --------------------------------------------------------------------------
+   IMPROVED CAMERA START
+-------------------------------------------------------------------------- */
+toggleCameraBtn.addEventListener("click", async () => {
+    if (!mediaStream) {
+        try {
+            // Show loading and hide placeholder immediately
+            loadingOverlay.classList.remove("d-none");
+            cameraPlaceholder.style.display = "none";
+            toggleCameraBtn.disabled = true;
+
+            const stream = await navigator.mediaDevices.getUserMedia({ 
+                video: { 
+                    width: { ideal: 1280 },
+                    height: { ideal: 720 },
+                    facingMode: "user" 
+                } 
+            });
+            
+            mediaStream = stream;
+            videoFeed.srcObject = stream;
+
+            videoFeed.onloadedmetadata = () => {
+                // Set canvas size to match video
+                poseCanvas.width = videoFeed.videoWidth;
+                poseCanvas.height = videoFeed.videoHeight;
+                
+                // Show video and canvas
+                videoFeed.style.display = "block";
+                poseCanvas.style.display = "block";
+                
+                // Fade in for smooth transition
+                setTimeout(() => {
+                    videoFeed.style.opacity = "1";
+                    poseCanvas.style.opacity = "1";
+                }, 50);
+
+                // Hide loading overlay
+                loadingOverlay.classList.add("d-none");
+                
+                // Update UI
+                toggleCameraBtn.disabled = false;
+                toggleCameraBtn.classList.remove("btn-success");
+                toggleCameraBtn.classList.add("btn-danger");
+                toggleCameraBtn.innerHTML = `<i class="fas fa-stop me-2"></i> Stop Camera`;
+                liveIndicator.style.display = "flex";
+                uploadImageBtn.disabled = false;
+
+                // Start analysis and drawing
+                analysisInterval = setInterval(autoAnalyze, ANALYSIS_INTERVAL_MS);
+                drawInterval = setInterval(drawOverlay, 33);
+            };
+
+            videoFeed.onerror = () => {
+                loadingOverlay.classList.add("d-none");
+                toggleCameraBtn.disabled = false;
+                cameraPlaceholder.style.display = "flex";
+                alert("Error accessing camera. Please try again.");
+            };
+
+        } catch (e) {
+            console.error("Camera error:", e);
+            loadingOverlay.classList.add("d-none");
+            toggleCameraBtn.disabled = false;
+            cameraPlaceholder.style.display = "flex";
+            
+            if (e.name === 'NotAllowedError') {
+                alert("Camera access denied. Please allow camera permissions to continue.");
+            } else if (e.name === 'NotFoundError') {
+                alert("No camera found. Please check your device.");
+            } else {
+                alert("Unable to access camera. Please try again.");
+            }
+        }
+    } else {
+        stopCamera();
+    }
+});
+
+/* --------------------------------------------------------------------------
+   UPLOAD IMAGE - CORRECTED VERSION
+-------------------------------------------------------------------------- */
+uploadInput.addEventListener("change", () => {
+    uploadImageBtn.disabled = !uploadInput.files.length;
+});
+
+uploadImageBtn.addEventListener("click", async () => {
+    if (!uploadInput.files.length) return;
+
+    // ONLY stop media stream, not the UI
+    stopMediaStream();
+    
+    // Reset state to ensure we're in image mode
+    isUsingImage = true;
+    lastKeypoints = [];
+
+    // Update UI to show image mode
+    poseCanvas.style.display = "block";
+    poseCanvas.style.opacity = "1";
+    cameraPlaceholder.style.display = "none";
+    videoFeed.style.display = "none";
+    liveIndicator.style.display = "none";
+
+    const file = uploadInput.files[0];
+    const reader = new FileReader();
+
+    reader.onload = async (e) => {
+        const img = new Image();
+        img.onload = async () => {
+            uploadedImage = img;
+            
+            // Set canvas dimensions to match image
+            poseCanvas.width = img.naturalWidth;
+            poseCanvas.height = img.naturalHeight;
+            
+            // Clear canvas and draw the uploaded image
+            ctx.clearRect(0, 0, poseCanvas.width, poseCanvas.height);
+            ctx.drawImage(img, 0, 0, poseCanvas.width, poseCanvas.height);
+
+            // Prepare and send the image for analysis
+            const fd = new FormData();
+            fd.append("image", file);
+
+            try {
+                const res = await fetch("/upload_pose", { 
+                    method: "POST", 
+                    body: fd 
+                });
+                const data = await res.json();
+                await showAnalysis(data);
+                
+                // Draw pose overlay on the image
+                drawOverlay();
+            } catch (error) {
+                console.error("Upload error:", error);
+                alert("Error analyzing image. Please try again.");
+            }
+        };
+        img.src = e.target.result;
+    };
+
+    reader.readAsDataURL(file);
+    uploadInput.value = "";
+    uploadImageBtn.disabled = true;
+});
+
+/* --------------------------------------------------------------------------
+   CLEAR ALL
+-------------------------------------------------------------------------- */
+clearAllBtn.addEventListener("click", clearAll);
+</script>
+
+<style>
+/* Additional styles for the practice page */
+#video-container {
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+#camera-placeholder {
+    background: linear-gradient(135deg, #2c3e50, #34495e);
+}
+
+.placeholder-icon {
+    animation: float 3s ease-in-out infinite;
+}
+
+@keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+}
+
+.feedback-item {
+    transition: all 0.3s ease;
+    border-left: 3px solid #20c997;
+}
+
+.feedback-item:hover {
+    transform: translateX(5px);
+    background-color: #f8f9fa !important;
+}
+
+.progress {
+    border-radius: 10px;
+}
+
+.progress-bar {
+    border-radius: 10px;
+    transition: width 0.5s ease;
+}
+
+#live-indicator {
+    animation: pulse 2s infinite;
+    font-weight: 500;
+}
+
+@keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(46, 139, 87, 0.7); }
+    70% { box-shadow: 0 0 0 10px rgba(46, 139, 87, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(46, 139, 87, 0); }
+}
+
+.card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card:hover {
+    transform: translateY(-2px);
+}
+</style>
+{% endblock %}
